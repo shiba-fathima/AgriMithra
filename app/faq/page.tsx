@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/accordion"
 import { HelpCircle, MessageCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { WhatsAppIcon, OWNER_WHATSAPP_DISPLAY, OWNER_WHATSAPP_URL } from "@/components/whatsapp-button"
 
 const faqs = [
   {
@@ -103,8 +104,11 @@ export default function FAQPage() {
                 <p className="text-muted-foreground mb-6 max-w-md mx-auto">
                   Our support team is here to help. Reach out and we will get back to you within 24 hours.
                 </p>
-                <Button size="lg" variant="secondary">
-                  Contact Support
+                <Button size="lg" asChild className="bg-[#25D366] hover:bg-[#1ebe5d] text-white gap-2 rounded-full px-6 shadow-md">
+                  <a href={OWNER_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+                    <WhatsAppIcon className="w-5 h-5" />
+                    Connect Owner on WhatsApp ({OWNER_WHATSAPP_DISPLAY})
+                  </a>
                 </Button>
               </CardContent>
             </Card>

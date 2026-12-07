@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Menu, X, Leaf } from "lucide-react"
+import { WhatsAppIcon, OWNER_WHATSAPP_URL, OWNER_WHATSAPP_DISPLAY } from "@/components/whatsapp-button"
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -40,7 +41,18 @@ export function Navbar() {
           ))}
         </div>
 
-        <div className="hidden md:flex">
+        <div className="hidden md:flex items-center gap-2.5">
+          <a
+            href={OWNER_WHATSAPP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Connect with Owner on WhatsApp (${OWNER_WHATSAPP_DISPLAY})`}
+            aria-label={`Connect with Owner on WhatsApp (${OWNER_WHATSAPP_DISPLAY})`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white px-4 py-2 text-xs font-semibold shadow-sm transition-all hover:scale-105"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+            <span>WhatsApp</span>
+          </a>
           <Button asChild className="bg-slate-900 hover:bg-slate-800 text-white shadow-sm rounded-full px-6 transition-all">
             <Link href="/dashboard">View Dashboard</Link>
           </Button>
@@ -72,6 +84,16 @@ export function Navbar() {
             <Button asChild className="mt-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm">
               <Link href="/dashboard">View Dashboard</Link>
             </Button>
+            <a
+              href={OWNER_WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mt-1 flex items-center justify-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors"
+            >
+              <WhatsAppIcon className="h-4 w-4" />
+              Connect Owner ({OWNER_WHATSAPP_DISPLAY})
+            </a>
           </div>
         </div>
       )}

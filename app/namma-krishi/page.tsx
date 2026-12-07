@@ -11,8 +11,6 @@ import {
   User,
   Volume2,
   VolumeX,
-  MessageSquare,
-  ImageUp,
   Send,
   Leaf,
   Globe,
@@ -20,14 +18,19 @@ import {
   Sparkles,
   CheckCircle2,
   Square,
+  AlertCircle,
+  KeyRound,
+  X,
 } from "lucide-react"
-import { GoogleGenerativeAI } from "@google/generative-ai"
+import { generateAgriSathiReply } from "@/lib/agrisathi-ai"
+import { WhatsAppIcon, OWNER_WHATSAPP_DISPLAY } from "@/components/whatsapp-button"
 
 interface Message {
   role: "user" | "ai"
   text: string
   timestamp?: string
   langCode?: string
+  sourceLabel?: string
 }
 
 interface LanguageMeta {
@@ -47,16 +50,15 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     name: "Auto Detect",
     speechLang: "en-IN",
     welcome:
-      "Namaste! I am AgriSathi — your 24/7 AI agricultural assistant. Select your preferred language above, or ask your question in any language: Kannada, Hindi, Tamil, Telugu, Malayalam, Marathi, Bengali, or English. How can I help your farm today?",
+      "Namaste! I am AgriSathi — your 24/7 AI agricultural assistant. Select ಕನ್ನಡ (Kannada) or any language above, or ask your farming question directly in Kannada, Hindi, Tamil, Telugu, Malayalam, Marathi, Bengali, or English.",
     placeholder: "Type or speak your farming question in any language...",
     topics: [
-      "Crop Disease & Pests",
-      "Fertilizer & NPK",
-      "Drip Irrigation",
-      "PM-KISAN Scheme",
-      "Mandi Market Rates",
-      "Organic Farming",
-      "Soil Health",
+      "Today's Coconut & Arecanut Price",
+      "Arecanut Kole Roga Remedy",
+      "NPK 19:19:19 Dosage",
+      "PM-KISAN Scheme Benefits",
+      "Drip Irrigation Subsidy",
+      "Today's Weather Spray Advice",
     ],
   },
   kn: {
@@ -65,15 +67,17 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     name: "Kannada",
     speechLang: "kn-IN",
     welcome:
-      "ನಮಸ್ಕಾರ! ನಾನು ಅಗ್ರಿಸಾಥಿ — ನಿಮ್ಮ 24/7 ಡಿಜಿಟಲ್ ಕೃಷಿ AI ತಜ್ಞ. ಬೆಳೆ ರೋಗ, ರಸಗೊಬ್ಬರ ಪ್ರಮಾಣ, ಕೀಟ ನಿಯಂತ್ರಣ, ನೀರಾವರಿ ಅಥವಾ ಸರ್ಕಾರದ ಯೋಜನೆಗಳ ಕುರಿತು ಯಾವುದೇ ಪ್ರಶ್ನೆಯನ್ನು ಕನ್ನಡದಲ್ಲಿ ಕೇಳಿ.",
-    placeholder: "ಕನ್ನಡದಲ್ಲಿ ನಿಮ್ಮ ಕೃಷಿ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ ಅಥವಾ ಧ್ವನಿ ಮೂಲಕ ಮಾತನಾಡಿ...",
+      "ನಮಸ್ಕಾರ! ನಾನು ಅಗ್ರಿಸಾಥಿ — ನಿಮ್ಮ 24/7 ಡಿಜಿಟಲ್ ಕೃಷಿ AI ತಜ್ಞ. ಅಡಿಕೆ, ತೆಂಗು, ಭತ್ತ, ಟೊಮೇಟೊ, ಬಾಳೆ ಬೆಳೆ ರೋಗಗಳು, ಗೊಬ್ಬರ ಪ್ರಮಾಣ, ಇಂದಿನ ಲೈವ್ ಮಾರುಕಟ್ಟೆ ಧಾರಣೆ ಅಥವಾ ಸರ್ಕಾರದ ಯೋಜನೆಗಳ ಬಗ್ಗೆ ಕನ್ನಡದಲ್ಲಿ ಕೇಳಿ ಅಥವಾ ಮಾತನಾಡಿ.",
+    placeholder: "ಕನ್ನಡದಲ್ಲಿ ನಿಮ್ಮ ಕೃಷಿ ಪ್ರಶ್ನೆಯನ್ನು ಟೈಪ್ ಮಾಡಿ ಅಥವಾ ಮೈಕ್ ಒತ್ತಿ ಮಾತನಾಡಿ...",
     topics: [
+      "ಇಂದಿನ ಅಡಿಕೆ ಮತ್ತು ತೆಂಗಿನಕಾಯಿ ಬೆಲೆ ಎಷ್ಟು?",
+      "ಅಡಿಕೆ ಕೊಳೆ ರೋಗ ಪರಿಹಾರ",
+      "ತೆಂಗಿನಕಾಯಿ ನುಸಿ ಪೀಡೆ ನಿಯಂತ್ರಣ",
       "ಟೊಮೇಟೊ ಎಲೆ ಸುರುಳಿ ರೋಗ",
       "ಭತ್ತದ ಕಾಂಡ ಕೊರೆಯುವ ಹುಳು",
-      "NPK ರಸಗೊಬ್ಬರ ಪ್ರಮಾಣ",
-      "ಹನಿ ನೀರಾವರಿ ಪದ್ಧತಿ",
-      "ಪಿಎಂ ಕಿಸಾನ್ ಸಮ್ಮಾನ್ ನಿಧಿ",
-      "ಮಾರುಕಟ್ಟೆ ಧಾರಣೆ",
+      "ಹನಿ ನೀರಾವರಿ ಸಹಾಯಧನ",
+      "ಪಿಎಂ ಕಿಸಾನ್ ಯೋಜನೆ ಮಾಹಿತಿ",
+      "ಇಂದಿನ ಹವಾಮಾನ ಮತ್ತು ಸಿಂಪಡಣೆ ಸಲಹೆ",
     ],
   },
   hi: {
@@ -82,15 +86,14 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     name: "Hindi",
     speechLang: "hi-IN",
     welcome:
-      "नमस्ते! मैं एग्रीसाथी हूँ — आपका 24/7 कृषि AI विशेषज्ञ। फसल में लगने वाले रोग, खाद व कीटनाशक की सही मात्रा, सिंचाई या सरकारी योजनाओं के बारे में अपना सवाल हिन्दी में पूछें।",
+      "नमस्ते! मैं एग्रीसाथी हूँ — आपका 24/7 कृषि AI विशेषज्ञ। फसल में लगने वाले रोग, खाद की सही मात्रा, ताजा मंडी भाव या सरकारी योजनाओं के बारे में हिन्दी में पूछें।",
     placeholder: "हिन्दी में अपना कृषि संबंधी प्रश्न लिखें या बोलें...",
     topics: [
+      "आज का मंडी भाव क्या है?",
       "टमाटर लीफ कर्ल रोग",
       "धान में तना छेदक कीट",
-      "यूरिया और डीएपी मात्रा",
-      "ड्रिप सिंचाई सब्सिडी",
+      "यूरिया और एनपीके मात्रा",
       "पीएम किसान सम्मान निधि",
-      "मंडी भाव की जानकारी",
     ],
   },
   ta: {
@@ -99,15 +102,13 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     name: "Tamil",
     speechLang: "ta-IN",
     welcome:
-      "வணக்கம்! நான் அக்ரிசாதி — உங்கள் 24/7 விவசாய AI ஆலோசகர். பயிர் நோய்கள், பூச்சி கட்டுப்பாடு, உர மேலாண்மை, அல்லது அரசு மானியங்கள் குறித்த உங்கள் கேள்விகளை தமிழில் கேளுங்கள்.",
+      "வணக்கம்! நான் அக்ரிசாதி — உங்கள் 24/7 விவசாய AI ஆலோசகர். பயிர் நோய்கள், பூச்சி கட்டுப்பாடு, உர மேலாண்மை, அல்லது அரசு மானியங்கள் குறித்த கேள்விகளை தமிழில் கேளுங்கள்.",
     placeholder: "தமிழில் உங்கள் விவசாய கேள்வியை தட்டச்சு செய்யவும் அல்லது பேசவும்...",
     topics: [
       "தக்காளி இலைச்சுருள் நோய்",
       "நெல் தண்டு துளைப்பான்",
       "இயற்கை பூச்சி விரட்டி",
       "சொட்டு நீர் பாசனம்",
-      "உழவர் பாதுகாப்பு திட்டம்",
-      "சந்தை விலை நிலவரம்",
     ],
   },
   te: {
@@ -116,15 +117,13 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     name: "Telugu",
     speechLang: "te-IN",
     welcome:
-      "నమస్కారం! నేను అగ్రిసాథి — మీ 24/7 వ్యవసాయ AI సహాయకుడిని. పంట తెగుళ్లు, ఎరువుల వాడకం, నీటిపారుదల లేదా ప్రభుత్వ పథకాల గురించి మీ సందేహాలను తెలుగులో అడగండి.",
+      "నమస్కారం! నేను అగ్రిసాథి — మీ 24/7 వ్యవసాయ AI సహాయకుడిని. పంట తెగుళ్లు, ఎరువుల వాడకం, నీటిపారుదల లేదా ప్రభుత్వ పథకాల గురించి తెలుగులో అడగండి.",
     placeholder: "తెలుగులో మీ వ్యవసాయ ప్రశ్నను టైప్ చేయండి లేదా మాట్లాడండి...",
     topics: [
       "టమాటా ఆకు ముడుత తెగులు",
       "వరి కాండం తొలిచే పురుగు",
       "సేంద్రీయ ఎరువుల వాడకం",
-      "బిందు సేద్యం రాయితీ",
       "రైతు భరోసా పథకం",
-      "మార్కెట్ ధరలు",
     ],
   },
   ml: {
@@ -140,8 +139,6 @@ const LANGUAGES: Record<string, LanguageMeta> = {
       "നെല്ലിലെ കീടബാധ",
       "ജൈവ വളങ്ങൾ",
       "തുള്ളി നന സബ്സിഡി",
-      "കിസാൻ ക്രഡിറ്റ് കാർഡ്",
-      "വിപണി വില വിവരങ്ങൾ",
     ],
   },
   mr: {
@@ -154,11 +151,8 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     placeholder: "मराठीत आपला शेतीविषयक प्रश्न लिहा किंवा बोला...",
     topics: [
       "टोमॅटोवरील पर्णकुंचन रोग",
-      "सोयाबीन खोडकिडा नियंत्रण",
       "सेंद्रिय खत व्यवस्थापन",
       "ठिबक सिंचन योजना",
-      "नमो शेतकरी महासन्मान निधी",
-      "बाजार भाव माहिती",
     ],
   },
   bn: {
@@ -167,15 +161,12 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     name: "Bengali",
     speechLang: "bn-IN",
     welcome:
-      "নমস্কার! আমি এগ্রিসাথী — আপনার 24/7 কৃষি AI বিশেষজ্ঞ। ফসলের রোগ, সার প্রয়োগ, পোকামাকড় দমন বা সরকারি প্রকল্প সম্পর্কে আপনার যেকোনো প্রশ্ন বাংলায় জিজ্ঞাসা করুন।",
+      "নমস্কার! আমি এগ্রিসাথী — আপনার 24/7 কৃষি AI বিশেষজ্ঞ। ফসলের রোগ, সার প্রয়োগ, পোকামাকড় দমন বা সরকারি প্রকল্প সম্পর্কে বাংলায় জিজ্ঞাসা করুন।",
     placeholder: "বাংলায় আপনার কৃষিকাজের প্রশ্ন টাইপ করুন বা বলুন...",
     topics: [
       "টমেটোর পাতা কোঁকড়ানো রোগ",
       "ধানের মাজরা পোকা দমন",
-      "জৈব সার তৈরি ও প্রয়োগ",
-      "বিন্দু সেচ প্রকল্প",
-      "কৃষক বন্ধু প্রকল্প",
-      "বাজার দর আপডেট",
+      "জৈব সার প্রয়োগ",
     ],
   },
   en: {
@@ -184,50 +175,78 @@ const LANGUAGES: Record<string, LanguageMeta> = {
     name: "English",
     speechLang: "en-IN",
     welcome:
-      "Hello! I am AgriSathi — your 24/7 agricultural AI expert. Ask me anything about crop disease diagnosis, soil nutrition, irrigation schedules, or government subsidy schemes.",
+      "Hello! I am AgriSathi — your 24/7 agricultural AI expert. Ask me about live APMC market prices, crop disease remedies, NPK dosages, drip irrigation, or PM-KISAN subsidies.",
     placeholder: "Type or speak your farming question in English...",
     topics: [
+      "Today's Coconut & Arecanut Price",
       "Tomato Leaf Curl Virus",
-      "Paddy Stem Borer Control",
       "NPK 19:19:19 Application",
       "Drip Irrigation Setup",
       "PM-KISAN Scheme Benefits",
-      "e-NAM Mandi Prices",
     ],
   },
 }
 
-// Unicode script detector to ensure speech synthesis uses the exact voice
+// Unicode script detector for automatic accurate TTS selection
 function detectScriptLanguage(text: string): string {
-  if (/[\u0C80-\u0CFF]/.test(text)) return "kn-IN" // Kannada
-  if (/[\u0B80-\u0BFF]/.test(text)) return "ta-IN" // Tamil
-  if (/[\u0C00-\u0C7F]/.test(text)) return "te-IN" // Telugu
-  if (/[\u0D00-\u0D7F]/.test(text)) return "ml-IN" // Malayalam
-  if (/[\u0980-\u09FF]/.test(text)) return "bn-IN" // Bengali
-  if (/[\u0900-\u097F]/.test(text)) return "hi-IN" // Hindi / Marathi
+  if (/[\u0C80-\u0CFF]/.test(text)) return "kn-IN"
+  if (/[\u0B80-\u0BFF]/.test(text)) return "ta-IN"
+  if (/[\u0C00-\u0C7F]/.test(text)) return "te-IN"
+  if (/[\u0D00-\u0D7F]/.test(text)) return "ml-IN"
+  if (/[\u0980-\u09FF]/.test(text)) return "bn-IN"
+  if (/[\u0900-\u097F]/.test(text)) return "hi-IN"
   return "en-IN"
 }
 
-// Clean text for speech synthesis so it doesn't read markdown symbols or emojis
-function cleanTextForSpeech(text: string): string {
-  return text
+// Sanitize text so SpeechSynthesis speaks naturally without pronouncing symbols
+function prepareTextForSpeech(text: string, targetLang: string): string {
+  let clean = text
     .replace(/\*\*/g, "")
     .replace(/\*/g, "")
     .replace(/#+\s/g, "")
     .replace(/[`_~]/g, "")
     .replace(/https?:\/\/\S+/g, "")
     .replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
+
+  if (targetLang === "kn-IN") {
+    clean = clean
+      .replace(/₹\s*/g, "ರೂಪಾಯಿ ")
+      .replace(/(\d+)%/g, "ಶೇಕಡಾ $1")
+      .replace(/\bml\b/gi, "ಎಂಎಲ್")
+      .replace(/\bkg\b/gi, "ಕೆಜಿ")
+  } else {
+    clean = clean.replace(/₹\s*/g, "rupees ")
+  }
+
+  return clean.replace(/\s+/g, " ").trim()
+}
+
+// Split text into clean sentence chunks so Chrome desktop doesn't truncate TTS mid-speech
+function splitIntoSpeechChunks(text: string): string[] {
+  const parts = text.split(/(?<=[।.!?])\s+/)
+  const chunks: string[] = []
+  let buffer = ""
+
+  for (const part of parts) {
+    if ((buffer + " " + part).length > 180 && buffer.length > 0) {
+      chunks.push(buffer.trim())
+      buffer = part
+    } else {
+      buffer = buffer ? `${buffer} ${part}` : part
+    }
+  }
+  if (buffer.trim()) chunks.push(buffer.trim())
+  return chunks.length > 0 ? chunks : [text]
 }
 
 export default function NammaKrishiPage() {
-  const [language, setLanguage] = useState<string>("auto")
+  const [language, setLanguage] = useState<string>("kn")
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "ai",
-      text: LANGUAGES.auto.welcome,
+      text: LANGUAGES.kn.welcome,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      langCode: "kn",
     },
   ])
   const [isListening, setIsListening] = useState(false)
@@ -237,16 +256,27 @@ export default function NammaKrishiPage() {
   const [transcript, setTranscript] = useState("")
   const [inputText, setInputText] = useState("")
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [speechError, setSpeechError] = useState<string | null>(null)
+  const [showKeyModal, setShowKeyModal] = useState(false)
+  const [customApiKey, setCustomApiKey] = useState("")
 
   const recognitionRef = useRef<any>(null)
   const transcriptBuffer = useRef("")
   const synthRef = useRef<SpeechSynthesis | null>(null)
   const chatEndRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const speechSessionRef = useRef<number>(0)
 
-  const activeLangConfig = LANGUAGES[language] || LANGUAGES.auto
+  const activeLangConfig = LANGUAGES[language] || LANGUAGES.kn
 
-  // Load voices for speech synthesis
+  // Load saved custom Gemini API key if any
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("agrisathi_gemini_key")
+      if (saved) setCustomApiKey(saved)
+    } catch {}
+  }, [])
+
   const loadVoices = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       const availableVoices = window.speechSynthesis.getVoices()
@@ -264,10 +294,36 @@ export default function NammaKrishiPage() {
     }
   }, [loadVoices])
 
-  // Auto-scroll to bottom
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages, isProcessing])
+
+  const findBestVoice = useCallback(
+    (targetLang: string): SpeechSynthesisVoice | null => {
+      const list =
+        voices.length > 0
+          ? voices
+          : typeof window !== "undefined" && "speechSynthesis" in window
+          ? window.speechSynthesis.getVoices()
+          : []
+      const prefix = targetLang.split("-")[0].toLowerCase()
+
+      return (
+        list.find(
+          (v) =>
+            v.lang.toLowerCase() === targetLang.toLowerCase() &&
+            v.name.toLowerCase().includes("google")
+        ) ||
+        list.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+        list.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
+        list.find((v) => v.lang.toLowerCase().includes(prefix)) ||
+        null
+      )
+    },
+    [voices]
+  )
+
+  const activeMatchingVoice = findBestVoice(activeLangConfig.speechLang)
 
   // Initialize Speech Recognition according to selected language
   useEffect(() => {
@@ -302,8 +358,20 @@ export default function NammaKrishiPage() {
       }
 
       recognition.onerror = (e: any) => {
-        console.warn("Speech recognition error:", e.error)
         setIsListening(false)
+        if (e.error === "not-allowed") {
+          setSpeechError(
+            language === "kn"
+              ? "ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಮೈಕ್ ಅನುಮತಿ ನೀಡಿ."
+              : "Microphone permission denied. Please allow microphone access in your browser."
+          )
+        } else if (e.error === "no-speech") {
+          setSpeechError(
+            language === "kn"
+              ? "ಧ್ವನಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮೈಕ್ ಒತ್ತಿ ಸ್ಪಷ್ಟವಾಗಿ ಮಾತನಾಡಿ."
+              : "No speech detected. Please tap Speak and try again."
+          )
+        }
       }
 
       recognitionRef.current = recognition
@@ -312,22 +380,84 @@ export default function NammaKrishiPage() {
     return () => {
       try {
         recognitionRef.current?.abort()
-      } catch (e) {}
+      } catch {}
     }
   }, [language, activeLangConfig.speechLang])
 
-  // Stop current voice speech
-  const stopSpeaking = () => {
+  const stopSpeaking = useCallback(() => {
+    speechSessionRef.current += 1
     if (synthRef.current) {
       synthRef.current.cancel()
     }
     setIsSpeaking(false)
     setSpeakingIndex(null)
-  }
+  }, [])
 
-  // Handle switching language: CLEAR CHAT, RESET WELCOME IN THAT LANGUAGE, CANCEL AUDIO
+  const speakOutLoud = useCallback(
+    (text: string, msgIndex?: number, forcedLangCode?: string) => {
+      if (!synthRef.current) return
+
+      speechSessionRef.current += 1
+      const currentSession = speechSessionRef.current
+      synthRef.current.cancel()
+
+      const detected = detectScriptLanguage(text)
+      const targetLang =
+        forcedLangCode === "kn"
+          ? "kn-IN"
+          : language === "auto"
+          ? detected
+          : activeLangConfig.speechLang
+
+      const speakable = prepareTextForSpeech(text, targetLang)
+      if (!speakable) return
+
+      const bestVoice = findBestVoice(targetLang)
+      const chunks = splitIntoSpeechChunks(speakable)
+
+      setIsSpeaking(true)
+      if (typeof msgIndex === "number") setSpeakingIndex(msgIndex)
+
+      const speakChunkAt = (idx: number) => {
+        if (
+          currentSession !== speechSessionRef.current ||
+          idx >= chunks.length ||
+          !synthRef.current
+        ) {
+          if (currentSession === speechSessionRef.current) {
+            setIsSpeaking(false)
+            setSpeakingIndex(null)
+          }
+          return
+        }
+
+        const utterance = new SpeechSynthesisUtterance(chunks[idx])
+        utterance.lang = targetLang
+        utterance.rate = targetLang === "kn-IN" ? 0.92 : 0.96
+        utterance.pitch = 1.0
+        if (bestVoice) utterance.voice = bestVoice
+
+        utterance.onend = () => {
+          speakChunkAt(idx + 1)
+        }
+        utterance.onerror = () => {
+          if (currentSession === speechSessionRef.current) {
+            setIsSpeaking(false)
+            setSpeakingIndex(null)
+          }
+        }
+
+        synthRef.current.speak(utterance)
+      }
+
+      speakChunkAt(0)
+    },
+    [language, activeLangConfig.speechLang, findBestVoice]
+  )
+
   const handleSelectLanguage = (langCode: string) => {
     stopSpeaking()
+    setSpeechError(null)
     if (isListening) {
       recognitionRef.current?.stop()
       setIsListening(false)
@@ -338,9 +468,8 @@ export default function NammaKrishiPage() {
     setTranscript("")
     transcriptBuffer.current = ""
 
-    const targetConfig = LANGUAGES[langCode] || LANGUAGES.auto
+    const targetConfig = LANGUAGES[langCode] || LANGUAGES.kn
 
-    // CLEAR the conversation and display fresh welcome message in selected language
     setMessages([
       {
         role: "ai",
@@ -350,14 +479,13 @@ export default function NammaKrishiPage() {
       },
     ])
 
-    // Focus input for seamless typing
     setTimeout(() => {
       textareaRef.current?.focus()
     }, 100)
   }
 
-  // Toggle Voice Input
   const toggleListen = () => {
+    setSpeechError(null)
     if (isListening) {
       recognitionRef.current?.stop()
       setIsListening(false)
@@ -367,7 +495,9 @@ export default function NammaKrishiPage() {
       transcriptBuffer.current = ""
       try {
         if (!recognitionRef.current) {
-          alert("Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.")
+          setSpeechError(
+            "Speech recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge."
+          )
           return
         }
         recognitionRef.current.lang = activeLangConfig.speechLang
@@ -378,56 +508,6 @@ export default function NammaKrishiPage() {
         setIsListening(false)
       }
     }
-  }
-
-  // Speak out text with accurate language tag and matched regional voice
-  const speakOutLoud = (text: string, msgIndex?: number) => {
-    if (!synthRef.current) return
-
-    synthRef.current.cancel()
-
-    const clean = cleanTextForSpeech(text)
-    if (!clean) return
-
-    // Determine target spoken language
-    const targetLang =
-      language === "auto" ? detectScriptLanguage(clean) : activeLangConfig.speechLang
-
-    const utterance = new SpeechSynthesisUtterance(clean)
-    utterance.lang = targetLang
-    utterance.rate = 0.95 // Clear, natural cadence for farmers
-    utterance.pitch = 1.0
-
-    // Find best matching voice
-    const currentVoices = voices.length > 0 ? voices : synthRef.current.getVoices()
-    const targetPrefix = targetLang.split("-")[0].toLowerCase()
-
-    const bestVoice =
-      currentVoices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
-      currentVoices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
-      currentVoices.find((v) => v.lang.toLowerCase().includes(targetPrefix)) ||
-      null
-
-    if (bestVoice) {
-      utterance.voice = bestVoice
-    }
-
-    utterance.onstart = () => {
-      setIsSpeaking(true)
-      if (typeof msgIndex === "number") setSpeakingIndex(msgIndex)
-    }
-
-    utterance.onend = () => {
-      setIsSpeaking(false)
-      setSpeakingIndex(null)
-    }
-
-    utterance.onerror = () => {
-      setIsSpeaking(false)
-      setSpeakingIndex(null)
-    }
-
-    synthRef.current.speak(utterance)
   }
 
   const handleTextSubmit = () => {
@@ -447,6 +527,7 @@ export default function NammaKrishiPage() {
   const handleUserSubmit = async (text: string) => {
     if (!text.trim()) return
 
+    setSpeechError(null)
     stopSpeaking()
 
     const userMsg: Message = {
@@ -457,170 +538,55 @@ export default function NammaKrishiPage() {
     setMessages((prev) => [...prev, userMsg])
     setIsProcessing(true)
 
-    // Build language-specific instruction
-    let langInstruction = ""
-    if (language === "kn") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: You MUST write your ENTIRE response in pure, standard KANNADA (ಕನ್ನಡ ಲಿಪಿ). Do NOT use English alphabets for Kannada words. Use polite, accurate Kannada farming terminology."
-    } else if (language === "hi") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: You MUST write your ENTIRE response in pure, standard HINDI (देवनागरी लिपि). Do NOT use Hinglish/Latin letters. Use clear, practical Hindi farming terms."
-    } else if (language === "ta") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: You MUST write your ENTIRE response in pure TAMIL (தமிழ் எழுத்துக்கள்). Do NOT use English letters for Tamil words."
-    } else if (language === "te") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: You MUST write your ENTIRE response in pure TELUGU (తెలుగు లిపి). Do NOT use English letters for Telugu words."
-    } else if (language === "ml") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: You MUST write your ENTIRE response in pure MALAYALAM (മലയാളം ലിപി)."
-    } else if (language === "mr") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: You MUST write your ENTIRE response in pure MARATHI (मराठी देवनागरी)."
-    } else if (language === "bn") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: You MUST write your ENTIRE response in pure BENGALI (বাংলা লিপি)."
-    } else if (language === "en") {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: Respond in clear, professional English specifically tailored for agricultural farmers."
-    } else {
-      langInstruction =
-        "CRITICAL LANGUAGE RULE: Detect the language and script of the user's message and reply in that EXACT same native language and script (e.g. Kannada in Kannada script, Hindi in Devanagari script, Tamil in Tamil script, etc.)."
-    }
-
-    const systemPrompt = `You are AgriSathi, an expert AI agricultural scientist and trusted companion for farmers across India.
-
-Your knowledge base covers:
-- Crop diseases, pest identification, biological & chemical control dosages
-- Soil health, NPK fertilizer calculation, micronutrients, compost
-- Drip & sprinkler irrigation scheduling, water conservation
-- Certified seeds, sowing dates, crop rotation & companion planting
-- Government schemes: PM-KISAN, Kisan Credit Card (KCC), PM Fasal Bima Yojana (PMFBY), Subsidies
-- Mandi prices, APMC market guidance, e-NAM portal
-- Organic farming, Jeevamrutha, neem oil solutions
-
-Tone & Format Rules:
-- ${langInstruction}
-- Plain text only! DO NOT use markdown symbols like **, *, #, bullet points, or emojis, because text will be read aloud by Text-To-Speech (TTS).
-- Keep answers concise (3 to 5 sentences), highly practical, and immediately actionable.
-- Mention specific brand names, chemical compositions, and dosages per acre or per liter of water when applicable.`
-
     try {
-      const apiKey =
-        process.env.NEXT_PUBLIC_GEMINI_API_KEY || "AIzaSyCpMNsUnsGyvnWTrCauXkt_yj8cXI6tGTc"
-      const genAI = new GoogleGenerativeAI(apiKey)
-      const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" })
+      const reply = await generateAgriSathiReply({
+        query: text,
+        language,
+        customApiKey,
+      })
 
-      const fullPrompt = `${systemPrompt}\n\nFarmer's Question: "${text}"`
-
-      const result = await model.generateContent(fullPrompt)
-      const response = await result.response
-      const aiResponse =
-        response
-          .text()
-          .replace(/\*\*/g, "")
-          .replace(/\*/g, "")
-          .replace(/#+\s/g, "")
-          .trim() || "Sorry, I could not process your request. Please try again."
+      const sourceBadge =
+        reply.source === "live-agmarknet"
+          ? "Live Govt. Agmarknet Feed"
+          : reply.source === "gemini"
+          ? "Gemini AI"
+          : reply.resolvedLang === "kn"
+          ? "AgriSathi ಕನ್ನಡ ತಜ್ಞ"
+          : "AgriSathi AI"
 
       const aiMsg: Message = {
         role: "ai",
-        text: aiResponse,
+        text: reply.text,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        langCode: language,
+        langCode: reply.resolvedLang,
+        sourceLabel: sourceBadge,
       }
 
       setMessages((prev) => {
         const next = [...prev, aiMsg]
-        // Auto-speak new response
-        speakOutLoud(aiResponse, next.length - 1)
+        speakOutLoud(reply.text, next.length - 1, reply.resolvedLang)
         return next
       })
-    } catch (error) {
-      console.warn("Gemini API call failed, using intelligent multilingual fallback:", error)
-      const fallback = getLocalizedFallback(text, language)
-      const aiMsg: Message = {
-        role: "ai",
-        text: fallback,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        langCode: language,
-      }
-      setMessages((prev) => {
-        const next = [...prev, aiMsg]
-        speakOutLoud(fallback, next.length - 1)
-        return next
-      })
+    } finally {
+      setIsProcessing(false)
     }
-
-    setIsProcessing(false)
   }
 
-  // Comprehensive localized fallbacks
-  const getLocalizedFallback = (query: string, lang: string): string => {
-    const q = query.toLowerCase()
-
-    if (lang === "kn" || /[\u0C80-\u0CFF]/.test(query)) {
-      if (q.includes("ಟೊಮೇಟೊ") || q.includes("tomato") || q.includes("ಎಲೆ")) {
-        return "ಟೊಮೇಟೊ ಗಿಡಗಳಿಗೆ ಎಲೆ ಸುರುಳಿ ರೋಗ ಬಂದರೆ ಬಿಳಿ ನೊಣಗಳನ್ನು ನಿಯಂತ್ರಿಸಬೇಕು. ಬೇವಿನ ಎಣ್ಣೆ 5 ಎಂಎಲ್ ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ ಬೆರೆಸಿ ಸಿಂಪಡಿಸಿ. ತೀವ್ರವಾಗಿದ್ದರೆ ಇಮಿಡಾಕ್ಲೋಪ್ರಿಡ್ 0.5 ಎಂಎಲ್ ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ ಹಾಕಿ ಸಿಂಪಡಿಸಿ."
+  const saveCustomKey = () => {
+    try {
+      if (customApiKey.trim()) {
+        localStorage.setItem("agrisathi_gemini_key", customApiKey.trim())
+      } else {
+        localStorage.removeItem("agrisathi_gemini_key")
       }
-      if (q.includes("ಭತ್ತ") || q.includes("ಅಕ್ಕಿ") || q.includes("rice")) {
-        return "ಭತ್ತದ ಕಾಂಡ ಕೊರೆಯುವ ಹುಳುವಿಗೆ ಕ್ಲೋರಾಂಟ್ರಾನಿಲಿಪ್ರೋಲ್ 18.5 ಎಸ್.ಸಿ. ಯನ್ನು ಪ್ರತಿ ಎಕರೆಗೆ 60 ಎಂಎಲ್ ಸಿಂಪಡಿಸಿ. ಹಳದಿ ಬಣ್ಣ ಕಂಡುಬಂದರೆ ಎಕರೆಗೆ 25 ಕೆಜಿ ಯೂರಿಯಾ ಜೊತೆಗೆ ಜಿಂಕ್ ಸಲ್ಫೇಟ್ 10 ಕೆಜಿ ನೀಡಿ."
-      }
-      if (q.includes("ಗೊಬ್ಬರ") || q.includes("ರಸಗೊಬ್ಬರ") || q.includes("npk")) {
-        return "ಸಮತೋಲಿತ ಪೋಷಕಾಂಶಕ್ಕಾಗಿ ಎನ್‌ಪಿಕೆ 19:19:19 ನೀರಿನಲ್ಲಿ ಕರಗುವ ಗೊಬ್ಬರವನ್ನು 5 ಗ್ರಾಂ ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ ಬೆರೆಸಿ ಎಲೆಗಳ ಮೇಲೆ ಸಿಂಪಡಿಸಿ. ಪ್ರತಿ 3 ವರ್ಷಕ್ಕೊಮ್ಮೆ ಮಣ್ಣು ಪರೀಕ್ಷೆ ಮಾಡಿಸಿಕೊಳ್ಳುವುದು ಉತ್ತಮ."
-      }
-      if (q.includes("ಯೋಜನೆ") || q.includes("ಸಹಾಯಧನ") || q.includes("subsidy")) {
-        return "ಪಿಎಂ ಕಿಸಾನ್ ಯೋಜನೆಯಡಿ ವಾರ್ಷಿಕ 6000 ರೂಪಾಯಿ ನೇರ ನಗದು ಜಮೆಯಾಗುತ್ತದೆ. ಹನಿ ನೀರಾವರಿಗೆ ಕೃಷಿ ಇಲಾಖೆಯಿಂದ ಶೇಕಡಾ 90 ರವರೆಗೆ ಸಹಾಯಧನ ಲಭ್ಯವಿದೆ. ಹೆಚ್ಚಿನ ಮಾಹಿತಿಗೆ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರವನ್ನು ಸಂಪರ್ಕಿಸಿ."
-      }
-      return "ನಿಮ್ಮ ಕೃಷಿ ಪ್ರಶ್ನೆಗೆ ಧನ್ಯವಾದಗಳು. ನಿಖರವಾದ ಸ್ಥಳೀಯ ಮಾಹಿತಿಗಾಗಿ ನಿಮ್ಮ ಸಮೀಪದ ಕೃಷಿ ವಿಜ್ಞಾನ ಕೇಂದ್ರ (ಕೆವಿಕೆ) ಅಥವಾ ಕಿಸಾನ್ ಕಾಲ್ ಸೆಂಟರ್ ಉಚಿತ ಸಹಾಯವಾಣಿ 1800-180-1551 ಗೆ ಕರೆ ಮಾಡಿ."
-    }
-
-    if (lang === "hi" || /[\u0900-\u097F]/.test(query)) {
-      if (q.includes("टमाटर") || q.includes("tomato")) {
-        return "टमाटर में लीफ कर्ल वायरस सफेद मक्खी के कारण होता है। रोकथाम के लिए नीम का तेल 5 मिली प्रति लीटर पानी में मिलाकर छिड़काव करें। गंभीर प्रकोप में इमिडाक्लोप्रिड 0.5 मिली प्रति लीटर का छिड़काव करें।"
-      }
-      if (q.includes("धान") || q.includes("rice") || q.includes("paddy")) {
-        return "धान में तना छेदक कीट की रोकथाम हेतु क्लोरेंट्रानिलिप्रोल 18.5 एससी 60 मिली प्रति एकड़ की दर से छिड़काव करें। पीलापन दिखने पर प्रति एकड़ 25 किलोग्राम यूरिया डालें।"
-      }
-      if (q.includes("खाद") || q.includes("यूरिया") || q.includes("उर्वरक")) {
-        return "संतुलित पोषण के लिए एनपीके 19:19:19 का 5 ग्राम प्रति लीटर पानी में मिलाकर पर्णीय छिड़काव करें। प्रति एकड़ 2 से 3 टन गोबर की सड़ी खाद का उपयोग अवश्य करें।"
-      }
-      if (q.includes("योजना") || q.includes("सब्सिडी") || q.includes("subsidy")) {
-        return "पीएम किसान योजना के तहत पात्र किसानों को सालाना 6000 रुपये सीधे बैंक खाते में मिलते हैं। ड्रिप एवं फव्वारा सिंचाई पर 80 प्रतिशत तक सब्सिडी कृषि विभाग द्वारा दी जाती है।"
-      }
-      return "आपके प्रश्न के लिए धन्यवाद। सटीक जानकारी के लिए अपने नजदीकी कृषि विज्ञान केंद्र से संपर्क करें या किसान कॉल सेंटर 1800-180-1551 पर निशुल्क बात करें।"
-    }
-
-    if (lang === "ta" || /[\u0B80-\u0BFF]/.test(query)) {
-      return "தக்காளி இலைச்சுருள் நோயைக் கட்டுப்படுத்த வேப்ப எண்ணெய் 5 மில்லி ஒரு லிட்டர் தண்ணீரில் கலந்து தெளிக்கவும். நெல் பயிரில் குருத்துப்பூச்சி தாக்கினால் குளோரான்ட்ரானிலிப்ரோல் தெளிக்கவும். கூடுதல் ஆலோசனைக்கு உழவர் உதவி மையம் 1800-180-1551 அழைக்கவும்."
-    }
-
-    if (lang === "te" || /[\u0C00-\u0C7F]/.test(query)) {
-      return "టమాటా ఆకు ముడుత తెగులు నివారణకు వేప నూనె 5 మిల్లీలీటర్లు లీటరు నీటిలో కలిపి పిచికారీ చేయండి. వరిలో కాండం తొలిచే పురుగుకు క్లోరాంట్రానిలిప్రోల్ మందును వాడండి. రైతు సహాయ కేంద్రం 1800-180-1551 కు ఉచితంగా సంప్రదించవచ్చు."
-    }
-
-    if (lang === "ml" || /[\u0D00-\u0D7F]/.test(query)) {
-      return "വിള സംരക്ഷണത്തിന് വേപ്പെണ്ണ എമൽഷൻ 5 മില്ലി ഒരു ലിറ്റർ വെള്ളത്തിൽ കലക്കി തളിക്കുക. തെങ്ങിന്റെ മണ്ഡരി ബാധ തടയാൻ വേപ്പെണ്ണ വെളുത്തുള്ളി മിശ്രിതം ഉപയോഗിക്കുക. കൃഷി സഹായത്തിന് 1800-180-1551 വിളിക്കൂ."
-    }
-
-    // Default English
-    if (q.includes("fertilizer") || q.includes("npk") || q.includes("manure")) {
-      return "For balanced crop nutrition, apply NPK 19:19:19 at 5 grams per liter as a foliar spray during vegetative growth. Supplement with well-decomposed organic compost at 2 to 3 tonnes per acre."
-    }
-    if (q.includes("pest") || q.includes("insect") || q.includes("disease")) {
-      return "For pest infestations, start with cold-pressed Neem oil at 5ml per liter of water as an eco-friendly preventive measure. Spray in the early morning or evening for optimal absorption."
-    }
-    if (q.includes("scheme") || q.includes("pm-kisan") || q.includes("subsidy")) {
-      return "Under PM-KISAN, eligible farmers receive 6000 rupees annually in three equal installments. Micro-irrigation subsidies of up to 70 to 80 percent are also available through state agriculture departments."
-    }
-
-    return "Thank you for asking AgriSathi. For verified local agronomy advice, consult your district Krishi Vigyan Kendra (KVK) or dial Kisan Call Centre toll-free at 1800-180-1551."
+    } catch {}
+    setShowKeyModal(false)
   }
 
-  const sendSMS = () => {
+  const sendWhatsAppAdvisory = () => {
     const lastAi = messages.filter((m) => m.role === "ai").pop()?.text || "AgriSathi Report"
-    const body = encodeURIComponent(`AgriSathi Farm Advisory:\n\n${lastAi}`)
-    window.open(`sms:+918217469646?body=${body}`, "_self")
+    const body = encodeURIComponent(`Namaste AgriMithra Owner! Here is my AgriSathi Farm Advisory:\n\n${lastAi}`)
+    window.open(`https://wa.me/91910071610?text=${body}`, "_blank", "noopener,noreferrer")
   }
 
   return (
@@ -636,29 +602,63 @@ Tone & Format Rules:
                 <Leaf className="w-8 h-8 text-emerald-300 drop-shadow" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-black tracking-tight drop-shadow-sm">AgriSathi AI</h1>
-                  <span className="bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 text-[11px] font-semibold px-2 py-0.5 rounded-full">
-                    Multilingual Voice
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-2xl font-black tracking-tight drop-shadow-sm">
+                    AgriSathi AI
+                  </h1>
+                  <span className="bg-emerald-400/20 text-emerald-100 border border-emerald-400/30 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                    ಕನ್ನಡ &amp; 8 Indian Languages
                   </span>
                 </div>
                 <p className="text-emerald-200/90 text-sm mt-0.5 font-light">
-                  🌾 Real-time Agricultural Intelligence in 8 Indian Languages
+                  🌾 Live APMC Crop Prices + Accurate Voice &amp; Agronomy AI
                 </p>
               </div>
             </div>
 
-            {/* Clear Chat Button */}
-            <Button
-              onClick={() => handleSelectLanguage(language)}
-              variant="outline"
-              size="sm"
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl text-xs flex items-center gap-1.5 shadow-sm ml-auto md:ml-0"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear & Reset Chat
-            </Button>
+            <div className="flex items-center gap-2 ml-auto md:ml-0">
+              <Button
+                onClick={() => setShowKeyModal(!showKeyModal)}
+                variant="outline"
+                size="sm"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl text-xs flex items-center gap-1.5 shadow-sm"
+                title="Optional Gemini API Key"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                AI Key
+              </Button>
+              <Button
+                onClick={() => handleSelectLanguage(language)}
+                variant="outline"
+                size="sm"
+                className="bg-white/10 hover:bg-white/20 text-white border-white/20 rounded-xl text-xs flex items-center gap-1.5 shadow-sm"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Clear &amp; Reset Chat
+              </Button>
+            </div>
           </div>
+
+          {/* Optional Gemini Key Panel */}
+          {showKeyModal && (
+            <div className="mt-4 bg-black/30 backdrop-blur-md rounded-2xl p-3.5 border border-white/20 flex flex-col sm:flex-row gap-2 items-center">
+              <input
+                type="password"
+                value={customApiKey}
+                onChange={(e) => setCustomApiKey(e.target.value)}
+                placeholder="Optional: Paste Gemini AI Studio Key (leave blank for built-in AgriSathi engine)"
+                className="flex-grow w-full rounded-xl bg-white/95 text-slate-900 px-3 py-2 text-xs focus:outline-none"
+              />
+              <div className="flex gap-2 shrink-0">
+                <Button size="sm" onClick={saveCustomKey} className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs">
+                  Save Key
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setShowKeyModal(false)} className="text-white hover:bg-white/10 rounded-xl text-xs">
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
 
           {/* Language Selector Buttons */}
           <div className="mt-5 pt-4 border-t border-white/15">
@@ -692,7 +692,7 @@ Tone & Format Rules:
             </div>
           </div>
 
-          {/* Prominently Displayed Active Language Badge */}
+          {/* Prominently Displayed Active Language & Voice Status Badge */}
           <div className="mt-4 bg-black/25 backdrop-blur-md rounded-2xl p-3 border border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
               <span className="flex h-2.5 w-2.5 relative">
@@ -706,14 +706,23 @@ Tone & Format Rules:
                 </strong>
               </span>
             </div>
-            <div className="flex items-center gap-3 text-emerald-200/80 text-[11px]">
-              <span>Speech Recognition: <strong>{activeLangConfig.speechLang}</strong></span>
+            <div className="flex items-center gap-3 text-emerald-200/90 text-[11px] flex-wrap">
+              <span>
+                Mic: <strong>{activeLangConfig.speechLang}</strong>
+              </span>
               <span>•</span>
-              <span>Voice TTS: <strong>{activeLangConfig.speechLang}</strong></span>
+              <span>
+                Voice:{" "}
+                <strong>
+                  {activeMatchingVoice
+                    ? activeMatchingVoice.name
+                    : `${activeLangConfig.speechLang} (System TTS)`}
+                </strong>
+              </span>
               {isSpeaking && (
                 <button
                   onClick={stopSpeaking}
-                  className="bg-red-500 hover:bg-red-600 text-white px-2 py-0.5 rounded-lg flex items-center gap-1 text-[11px] font-medium shadow animate-pulse"
+                  className="bg-red-500 hover:bg-red-600 text-white px-2.5 py-0.5 rounded-lg flex items-center gap-1 text-[11px] font-medium shadow animate-pulse"
                 >
                   <Square className="w-2.5 h-2.5 fill-current" /> Stop Audio
                 </button>
@@ -721,16 +730,14 @@ Tone & Format Rules:
             </div>
           </div>
 
-          {/* Quick Query Pills */}
+          {/* Quick Query Pills — Tap to immediately ask */}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {activeLangConfig.topics.map((topic) => (
               <button
                 key={topic}
-                onClick={() => {
-                  setInputText(topic + " — ")
-                  textareaRef.current?.focus()
-                }}
-                className="text-xs px-2.5 py-1 bg-white/10 hover:bg-white/25 border border-white/20 rounded-full text-emerald-100 transition-all flex items-center gap-1 active:scale-95"
+                onClick={() => handleUserSubmit(topic)}
+                disabled={isProcessing}
+                className="text-xs px-3 py-1.5 bg-white/12 hover:bg-white/25 border border-white/20 rounded-full text-emerald-50 transition-all flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
               >
                 <Sparkles className="w-3 h-3 text-emerald-300" />
                 {topic}
@@ -738,6 +745,22 @@ Tone & Format Rules:
             ))}
           </div>
         </div>
+
+        {/* Optional Voice / Mic Alert */}
+        {speechError && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3 text-xs flex items-center justify-between gap-2 shadow-sm">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{speechError}</span>
+            </div>
+            <button
+              onClick={() => setSpeechError(null)}
+              className="text-amber-700 hover:text-amber-900 font-semibold"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Chat Window */}
         <Card className="flex-grow bg-white border-none shadow-xl rounded-3xl overflow-hidden flex flex-col">
@@ -753,7 +776,11 @@ Tone & Format Rules:
               return (
                 <div
                   key={i}
-                  className={`flex gap-3 ${m.role === "user" ? "flex-row-reverse ml-auto max-w-[85%]" : "max-w-[88%]"}`}
+                  className={`flex gap-3 ${
+                    m.role === "user"
+                      ? "flex-row-reverse ml-auto max-w-[85%]"
+                      : "max-w-[88%]"
+                  }`}
                 >
                   <div
                     className={`flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center shadow-sm ${
@@ -762,7 +789,11 @@ Tone & Format Rules:
                         : "bg-[#edf5ee] text-[#1e5631] border border-[#c3ddc8]"
                     }`}
                   >
-                    {m.role === "user" ? <User className="w-4 h-4" /> : <Bot className="w-5 h-5" />}
+                    {m.role === "user" ? (
+                      <User className="w-4 h-4" />
+                    ) : (
+                      <Bot className="w-5 h-5" />
+                    )}
                   </div>
 
                   <div className="flex flex-col gap-1.5 flex-grow">
@@ -775,33 +806,40 @@ Tone & Format Rules:
                     >
                       <p className="whitespace-pre-wrap">{m.text}</p>
 
-                      {/* Read Aloud Button for AI message */}
                       {isAi && (
-                        <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs text-slate-500">
-                          <button
-                            onClick={() => {
-                              if (isCurrentlySpeaking) {
-                                stopSpeaking()
-                              } else {
-                                speakOutLoud(m.text, i)
-                              }
-                            }}
-                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all font-medium ${
-                              isCurrentlySpeaking
-                                ? "bg-red-100 text-red-700 hover:bg-red-200 animate-pulse"
-                                : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/60"
-                            }`}
-                          >
-                            {isCurrentlySpeaking ? (
-                              <>
-                                <VolumeX className="w-3.5 h-3.5" /> Stop Speaking
-                              </>
-                            ) : (
-                              <>
-                                <Volume2 className="w-3.5 h-3.5" /> Read Aloud
-                              </>
+                        <div className="mt-3 pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => {
+                                if (isCurrentlySpeaking) {
+                                  stopSpeaking()
+                                } else {
+                                  speakOutLoud(m.text, i, m.langCode)
+                                }
+                              }}
+                              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all font-medium ${
+                                isCurrentlySpeaking
+                                  ? "bg-red-100 text-red-700 hover:bg-red-200 animate-pulse"
+                                  : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/60"
+                              }`}
+                            >
+                              {isCurrentlySpeaking ? (
+                                <>
+                                  <VolumeX className="w-3.5 h-3.5" /> Stop Speaking
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 className="w-3.5 h-3.5" />{" "}
+                                  {m.langCode === "kn" ? "ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ" : "Read Aloud"}
+                                </>
+                              )}
+                            </button>
+                            {m.sourceLabel && (
+                              <span className="text-[10px] bg-slate-200/70 text-slate-600 px-2 py-0.5 rounded-full font-medium">
+                                {m.sourceLabel}
+                              </span>
                             )}
-                          </button>
+                          </div>
 
                           <span className="text-[11px] text-slate-400">
                             {m.timestamp}
@@ -840,17 +878,24 @@ Tone & Format Rules:
                       </span>
                       <div className="flex flex-col">
                         <span className="font-semibold text-red-600 flex items-center gap-1">
-                          <Mic className="w-3.5 h-3.5" /> Listening in {activeLangConfig.label} ({activeLangConfig.speechLang})...
+                          <Mic className="w-3.5 h-3.5" /> Listening in{" "}
+                          {activeLangConfig.label} ({activeLangConfig.speechLang})...
                         </span>
                         <span className="italic text-slate-700 text-xs mt-0.5">
-                          {transcript ? `"${transcript}"` : "Speak now into your microphone..."}
+                          {transcript
+                            ? `"${transcript}"`
+                            : "Speak now into your microphone..."}
                         </span>
                       </div>
                     </>
                   ) : (
                     <>
                       <span className="w-4 h-4 border-2 border-[#1e5631] border-t-transparent rounded-full animate-spin" />
-                      <span className="italic">Analyzing query in {activeLangConfig.name}...</span>
+                      <span className="italic">
+                        {language === "kn"
+                          ? "ಕೃಷಿ ಮಾಹಿತಿ ಮತ್ತು ಮಾರುಕಟ್ಟೆ ದರ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ..."
+                          : `Analyzing query in ${activeLangConfig.name}...`}
+                      </span>
                     </>
                   )}
                 </div>
@@ -887,7 +932,7 @@ Tone & Format Rules:
 
               {/* Bottom Actions Row */}
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                   {/* Voice Button */}
                   <button
                     onClick={toggleListen}
@@ -898,25 +943,24 @@ Tone & Format Rules:
                         : "bg-[#edf5ee] text-[#1e5631] hover:bg-[#d5ecd9] border border-[#c3ddc8]"
                     }`}
                   >
-                    {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    {isListening ? "Stop Listening" : `Speak (${activeLangConfig.label})`}
+                    {isListening ? (
+                      <MicOff className="w-4 h-4" />
+                    ) : (
+                      <Mic className="w-4 h-4" />
+                    )}
+                    {isListening
+                      ? "Stop Listening"
+                      : `Speak (${activeLangConfig.label})`}
                   </button>
 
-                  {/* SMS Advisory */}
+                  {/* WhatsApp Owner Connect */}
                   <button
-                    onClick={sendSMS}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-white text-[#1e5631] border border-[#c3ddc8] hover:bg-[#edf5ee] shadow-sm transition-all"
+                    onClick={sendWhatsAppAdvisory}
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-sm transition-all"
+                    title={`Send advisory to Owner on WhatsApp (${OWNER_WHATSAPP_DISPLAY})`}
                   >
-                    <MessageSquare className="w-4 h-4" />
-                    SMS
-                  </button>
-
-                  <button
-                    onClick={() => alert("Crop Leaf Photo Diagnosis — available in Pro mode.")}
-                    className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-white text-[#1e5631] border border-[#c3ddc8] hover:bg-[#edf5ee] shadow-sm transition-all"
-                  >
-                    <ImageUp className="w-4 h-4" />
-                    Crop Photo
+                    <WhatsAppIcon className="w-4 h-4" />
+                    WhatsApp Owner
                   </button>
                 </div>
 
@@ -928,7 +972,7 @@ Tone & Format Rules:
                   <span>•</span>
                   <span className="flex items-center gap-1">
                     <Volume2 className="w-3.5 h-3.5 text-emerald-600" />
-                    Auto TTS
+                    Auto Voice
                   </span>
                 </div>
               </div>
@@ -938,7 +982,7 @@ Tone & Format Rules:
 
         {/* Footer info */}
         <div className="text-center text-xs text-slate-500 pb-2">
-          AgriSathi Multilingual AI • Supporting Kannada, Hindi, Tamil, Telugu, Malayalam, Marathi, Bengali & English • Kisan Helpline: <strong>1800-180-1551</strong>
+          AgriSathi AI • 100% Kannada + Multilingual Agronomy &amp; Live Govt. Agmarknet Rates • Kisan Helpline: <strong>1800-180-1551</strong>
         </div>
       </main>
     </div>
