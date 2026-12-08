@@ -11,6 +11,7 @@ import {
   User,
   Volume2,
   VolumeX,
+  MessageSquare,
   Send,
   Leaf,
   Globe,
@@ -23,7 +24,6 @@ import {
   X,
 } from "lucide-react"
 import { generateAgriSathiReply } from "@/lib/agrisathi-ai"
-import { WhatsAppIcon, OWNER_WHATSAPP_DISPLAY } from "@/components/whatsapp-button"
 
 interface Message {
   role: "user" | "ai"
@@ -583,10 +583,10 @@ export default function NammaKrishiPage() {
     setShowKeyModal(false)
   }
 
-  const sendWhatsAppAdvisory = () => {
+  const sendSMS = () => {
     const lastAi = messages.filter((m) => m.role === "ai").pop()?.text || "AgriSathi Report"
-    const body = encodeURIComponent(`Namaste AgriMithra Owner! Here is my AgriSathi Farm Advisory:\n\n${lastAi}`)
-    window.open(`https://wa.me/91910071610?text=${body}`, "_blank", "noopener,noreferrer")
+    const body = encodeURIComponent(`AgriSathi Farm Advisory:\n\n${lastAi}`)
+    window.open(`sms:+918217469646?body=${body}`, "_self")
   }
 
   return (
@@ -953,14 +953,13 @@ export default function NammaKrishiPage() {
                       : `Speak (${activeLangConfig.label})`}
                   </button>
 
-                  {/* WhatsApp Owner Connect */}
+                  {/* SMS Advisory */}
                   <button
-                    onClick={sendWhatsAppAdvisory}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-[#25D366] text-white hover:bg-[#1ebe5d] shadow-sm transition-all"
-                    title={`Send advisory to Owner on WhatsApp (${OWNER_WHATSAPP_DISPLAY})`}
+                    onClick={sendSMS}
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium bg-white text-[#1e5631] border border-[#c3ddc8] hover:bg-[#edf5ee] shadow-sm transition-all"
                   >
-                    <WhatsAppIcon className="w-4 h-4" />
-                    WhatsApp Owner
+                    <MessageSquare className="w-4 h-4" />
+                    SMS
                   </button>
                 </div>
 

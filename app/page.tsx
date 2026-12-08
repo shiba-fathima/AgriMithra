@@ -6,6 +6,7 @@ import { AIInsights } from "@/components/home/ai-insights"
 import { TechArchitecture } from "@/components/home/tech-architecture"
 import { CropMarketInsights } from "@/components/home/crop-market-insights"
 import { WeatherIntegration } from "@/components/home/weather-integration"
+import { WhatsAppFloat } from "@/components/whatsapp-button"
 
 export default function HomePage() {
   return (
@@ -26,6 +27,7 @@ export default function HomePage() {
         <TechArchitecture />
       </main>
       <Footer />
+      <WhatsAppFloat />
     </div>
   )
 }

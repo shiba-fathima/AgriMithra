@@ -5,7 +5,7 @@ export const OWNER_WHATSAPP_NUMBER = "91910071610"
 export const OWNER_WHATSAPP_URL =
   "https://wa.me/91910071610?text=Hello%20AgriMithra%20Owner!%20I%20would%20like%20to%20connect%20regarding%20AgriMithra."
 
-export function WhatsAppIcon({ className = "w-6 h-6" }: { className?: string }) {
+export function WhatsAppIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 32 32"
@@ -24,17 +24,11 @@ export function WhatsAppFloat() {
       href={OWNER_WHATSAPP_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Chat on WhatsApp with Owner (${OWNER_WHATSAPP_DISPLAY})`}
-      title={`Connect with Owner on WhatsApp (${OWNER_WHATSAPP_DISPLAY})`}
-      className="fixed bottom-5 right-5 z-50 group flex items-center gap-2.5 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-[0_10px_30px_rgba(37,211,102,0.45)] hover:shadow-[0_14px_36px_rgba(37,211,102,0.6)] p-3.5 sm:pr-4 transition-all duration-300 hover:scale-105 active:scale-95"
+      aria-label={`Chat on WhatsApp (${OWNER_WHATSAPP_DISPLAY})`}
+      title={`WhatsApp: ${OWNER_WHATSAPP_DISPLAY}`}
+      className="fixed bottom-5 right-5 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-[0_6px_20px_rgba(37,211,102,0.4)] transition-transform duration-200 hover:scale-110 active:scale-95"
     >
-      <span className="relative flex items-center justify-center">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-30"></span>
-        <WhatsAppIcon className="w-6 h-6 relative" />
-      </span>
-      <span className="hidden sm:inline-block text-xs font-bold tracking-wide whitespace-nowrap">
-        Chat with Owner
-      </span>
+      <WhatsAppIcon className="w-5 h-5" />
     </a>
   )
 }
